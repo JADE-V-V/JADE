@@ -25,7 +25,8 @@ dependencies = [
     "f4enix >= 1.2.1, < 2",
     "pyyaml < 7",
     "seaborn < 0.14",
-    "python-gitlab < 9"
+    "python-gitlab < 9",
+    "tqdm < 5"
 ]
 
 [project.optional-dependencies]

@@ -6,7 +6,7 @@ import re
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeVar
 
 import numpy as np
 import pandas as pd
@@ -21,6 +21,8 @@ PathLike = str | os.PathLike | Path
 
 CODE_PATTERN = re.compile(r"_.+_-")
 LIB_PATTERN = re.compile(r"-_.+_")
+
+_SphereLabel = TypeVar("_SphereLabel", str, int, float)
 
 
 def get_code_lib(string) -> tuple[str, str]:
@@ -213,18 +215,18 @@ def same_index(
     return True
 
 
-def sort_sphere_cases(cases: Iterable[str]) -> list[str]:
-    """Sort Sphere isotope cases by ZAID, followed by material cases alphabetically."""
+def sort_sphere_cases(cases: Iterable[_SphereLabel]) -> list[_SphereLabel]:
+    """Sort isotope cases by ZAID, followed by other labels in their natural order."""
     isotopes = []
     materials = []
 
     for case in cases:
-        parts = case.split("_", maxsplit=2)
+        parts = str(case).split("_", maxsplit=2)
         if len(parts) > 1 and parts[1].isdecimal():
             isotopes.append((int(parts[1]), case))
         else:
             materials.append(case)
 
-    isotopes.sort(key=lambda item: (item[0], item[1]))
+    isotopes.sort(key=lambda item: (item[0], str(item[1])))
     materials.sort()
     return [case for _, case in isotopes] + materials

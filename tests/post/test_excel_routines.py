@@ -1,10 +1,11 @@
+from io import BytesIO
 from typing import ClassVar
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from jade.config.excel_config import ComparisonType
+from jade.config.excel_config import ComparisonType, TableConfig
 from jade.post.excel_routines import ChiTable, SpherePivotTable, Table
 
 
@@ -81,6 +82,48 @@ class TestChiTable:
 
 
 class TestSpherePivotTable:
+    def test_numeric_energy_pivot_index(self):
+        cfg = TableConfig.from_dict(
+            {
+                "results": ["flux"],
+                "table_type": "sphere_pivot",
+                "comparison_type": "percentage",
+                "x": ["Energy"],
+                "y": ["Case", "Result"],
+                "value": "Value",
+                "add_error": True,
+            },
+            "test",
+        )
+        df = pd.DataFrame(
+            {
+                "Energy": [10.0, 2.0],
+                "Case": ["Sphere_1001_H-1"] * 2,
+                "Result": ["flux"] * 2,
+                "Value": [20.0, 10.0],
+                "Error": [0.1, 0.1],
+            }
+        )
+        with pd.ExcelWriter(BytesIO(), engine="xlsxwriter") as writer:
+            table = SpherePivotTable("test", writer, df, df, cfg, "ref", "target")
+            sheets = table._get_sheet()
+
+        assert len(sheets) == 3
+        for sheet in sheets:
+            assert sheet.index.tolist() == [2.0, 10.0]
+            assert pd.api.types.is_float_dtype(sheet.index.dtype)
+
+    def test_numeric_multi_index_preserves_rows(self):
+        index = pd.MultiIndex.from_tuples(
+            [(10.0, "b"), (2.0, "b"), (2.0, "a")], names=["Energy", "Case"]
+        )
+        df = pd.DataFrame({"Value": [10, 20, 30]}, index=index)
+
+        result = SpherePivotTable._sort_sphere_index(df)
+
+        assert result.index.tolist() == [(2.0, "b"), (2.0, "a"), (10.0, "b")]
+        assert result["Value"].tolist() == [20, 30, 10]
+
     def test_sort_sphere_index_single(self):
         """Test sorting with single index (Case only)"""
         # Create a dataframe with unsorted cases

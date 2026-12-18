@@ -1,17 +1,82 @@
 from __future__ import annotations
 
 from importlib.resources import as_file, files
+from unittest.mock import MagicMock, call
+
+import pandas as pd
+import pytest
 
 import tests.dummy_structure
 from jade import resources
 from jade.config.atlas_config import ConfigAtlasProcessor
 from jade.post.atlas_processor import AtlasProcessor
+from jade.post.excel_processor import ExcelProcessor
 from jade.resources import default_cfg
 
 ROOT_RAW = files(tests.dummy_structure).joinpath("raw_data")
 
 
 class TestAtlasProcessor:
+    @pytest.mark.parametrize("benchmark", ["Sphere", "SphereSDDR", "Oktavian"])
+    def test_expanded_plot_case_order_across_libraries(self, benchmark, monkeypatch):
+        config_path = files(default_cfg).joinpath(
+            f"benchmarks_pp/atlas/{benchmark}.yaml"
+        )
+        with as_file(config_path) as file:
+            cfg = ConfigAtlasProcessor.from_yaml(file)
+        cfg.plots = cfg.plots[:1]
+        cfg.plots[0].expand_runs = True
+        cfg.plots[0].select_runs = None
+
+        prefix = benchmark
+        first_cases = [f"{prefix}_M400", f"{prefix}_1002_H-2"]
+        second_cases = [
+            f"{prefix}_26056_Fe-56",
+            f"{prefix}_1001_H-1",
+            f"{prefix}_M101",
+            f"{prefix}_1002_H-2",
+        ]
+        results = iter(
+            [pd.DataFrame({"Case": first_cases}), pd.DataFrame({"Case": second_cases})]
+        )
+        monkeypatch.setattr(
+            ExcelProcessor, "_get_table_df", lambda *args, **kwargs: next(results)
+        )
+        atlas = MagicMock()
+        monkeypatch.setattr("jade.post.atlas_processor.Atlas", lambda *args: atlas)
+        processor = AtlasProcessor(
+            "", "", cfg, [("mcnp", "lib1"), ("mcnp", "lib2")], ""
+        )
+        generate_plot = MagicMock()
+        monkeypatch.setattr(processor, "_generate_plot", generate_plot)
+
+        processor.process()
+
+        if benchmark == "Oktavian":
+            expected = first_cases + second_cases[:-1]
+        else:
+            expected = [
+                f"{prefix}_1001_H-1",
+                f"{prefix}_1002_H-2",
+                f"{prefix}_26056_Fe-56",
+                f"{prefix}_M101",
+                f"{prefix}_M400",
+            ]
+        assert atlas.doc.add_heading.call_args_list == [
+            call(cfg.plots[0].name, level=1),
+            *(call(case, level=2) for case in expected),
+        ]
+        data_by_case = {
+            plot_call.args[0].name.removeprefix(
+                f"{cfg.plots[0].name} "
+            ): plot_call.args[1]
+            for plot_call in generate_plot.call_args_list
+        }
+        assert [tag for tag, _ in data_by_case[f"{prefix}_1002_H-2"]] == [
+            "mcnp - lib1",
+            "mcnp - lib2",
+        ]
+
     def test_sphere(self, tmpdir):
         with as_file(
             files(default_cfg).joinpath("benchmarks_pp/atlas/Sphere.yaml")

@@ -90,10 +90,10 @@ class TestSpherePivotTable:
         index = [
             "Sphere_M400",
             "Sphere_26056_Fe-56",
-            "Sphere_1001_H-1",
+            "Sphere_1002_H-2",
             "Sphere_M101",
             "Sphere_92235_U-235",
-            "Sphere_1002_H-2",
+            "Sphere_1001_H-1",
         ]
         df = pd.DataFrame(data, index=index)
 

@@ -4,6 +4,7 @@ import importlib.metadata
 import os
 import re
 from abc import ABC, abstractmethod
+from collections.abc import Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -210,3 +211,20 @@ def same_index(
             except (ValueError, TypeError):
                 return False
     return True
+
+
+def sort_sphere_cases(cases: Iterable[str]) -> list[str]:
+    """Sort Sphere isotope cases by ZAID, followed by material cases alphabetically."""
+    isotopes = []
+    materials = []
+
+    for case in cases:
+        parts = case.split("_", maxsplit=2)
+        if len(parts) > 1 and parts[1].isdecimal():
+            isotopes.append((int(parts[1]), case))
+        else:
+            materials.append(case)
+
+    isotopes.sort(key=lambda item: (item[0], item[1]))
+    materials.sort()
+    return [case for _, case in isotopes] + materials

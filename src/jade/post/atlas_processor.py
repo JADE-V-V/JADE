@@ -7,7 +7,7 @@ from pathlib import Path
 import pandas as pd
 
 from jade.config.atlas_config import ConfigAtlasProcessor, PlotConfig
-from jade.helper.aux_functions import PathLike, print_code_lib
+from jade.helper.aux_functions import PathLike, print_code_lib, sort_sphere_cases
 from jade.helper.constants import CODE
 from jade.post.atlas import Atlas
 from jade.post.excel_processor import ExcelProcessor
@@ -102,7 +102,12 @@ class AtlasProcessor:
         atlas: Atlas,
     ):
         """Generate a plot for each case/run"""
-        for case, data in cases.items():
+        case_order = list(cases)
+        if self.cfg.benchmark in {"Sphere", "SphereSDDR"}:
+            case_order = sort_sphere_cases(cases)
+
+        for case in case_order:
+            data = cases[case]
             if len(data) < 2 and plot_cfg.plot_type.value in ("ce", "ratio"):
                 logger.warning(
                     f"Skipping {case} for {plot_cfg.name}: at least 2 code-libraries are needed to compare."
